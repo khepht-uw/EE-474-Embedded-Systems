@@ -1,3 +1,13 @@
+// Filename: lab4part1.ino
+// Author: Ephraim Tran & Benjamin Hoang
+// Date: 12/1/2026
+// Description: 
+
+// Version 1.0
+// Author: Ephraim Tran & Benjamin Hoang
+// Date: 12/1/2026
+// Changes: 
+
 // Total times for tasks
 const TickType_t ledTaskExecutionTime = 500 / portTICK_PERIOD_MS;      // 500 ms
 const TickType_t counterTaskExecutionTime = 2000 / portTICK_PERIOD_MS; // 2 seconds
