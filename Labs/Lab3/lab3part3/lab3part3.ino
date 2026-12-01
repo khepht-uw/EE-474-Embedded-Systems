@@ -40,7 +40,6 @@ LiquidCrystal_I2C lcd(LCD_ADDR, LCD_COLS, LCD_ROWS);
 
 esp_timer_handle_t periodicTimer;
 
-
 // Name: MyCallbacks::onWrite
 // Description: Sets a flag when a BLE write is received.
 // Parameters: pCharacteristic - written characteristic (unused)
