@@ -33,21 +33,55 @@ volatile TickType_t remainingLedTime = ledTaskExecutionTime;
 volatile TickType_t remainingCounterTime = counterTaskExecutionTime;
 volatile TickType_t remainingAlphabetTime = alphabetTaskExecutionTime;
 
+const TickType_t executionInterval = 100 / portTICK_PERIOD_MS; //Runtime before suspension (slice/quantum)
+
+TaskHandle_t ledTaskHandle;
+TaskHandle_t counterTaskHandle;
+TaskHandle_t alphabetTaskHandle;
+
 
 void ledTask(void *arg) {
    // TODO: Blink an LED and update remaining time for this task
+   while (1) {
+      if (remainingLedTime >= executionInterval) { //Is there enough time left to run
+         ledState = !ledState;
+         digitalWrite(LED_PIN, ledState);
+
+         remainingLedTime -= executionInterval; //Update remaining time
+         vTaskSuspend(NULL);
+      } else {
+         vTaskDelay(1);
+      }
+   }
 }
 
 
 void counterTask(void *arg) {
  // TODO: Print out an incrementing counter to your LCD, and 
  //       update remaining time for this task
+   int count = 1;
+   while (1) {
+      if (remainingCounterTime >= executionInterval) { //Needs correction according to chat
+         lcd.clear();
+         lcd.print(count);
+         count++;
+         remainingCounterTime -= executionInterval;
+         vTaskSuspend(NULL);
+      } else {
+         vTaskDelay(1);
+      }
+   }
 }
 
 
 void alphabetTask(void *arg) {
  // TODO: Print out the alphabet to Serial, and update remaining
  //       time for this task
+   while (1) {
+      if (remainingAlphabetTime >= executionInterval) {
+
+      }
+   }
 }
 
 
@@ -59,10 +93,20 @@ void scheduleTasks(void *arg) {
 
 
 void setup() {
+   Serial.begin(115200);
+
+   pinMode(LED_PIN, OUTPUT);
+   digitalWrite(LED_PIN, LOW);
+
+   Wire.begin(SDA_PIN, SCL_PIN);
+   lcd.init();
+   lcd.backlight();
+   lcd.clear();
    // TODO: Create 4 tasks and pin them to core 0:
    //          1. A scheduler that handles the scheduling of the other three tasks
    //          2. Blink an LED
    //          3. Print a counter to the LCD
    //          4. Print the alphabet to Serial
+   
 }
 void loop() {}
