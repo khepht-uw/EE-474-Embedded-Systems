@@ -3,10 +3,12 @@
 // Date: 12/1/2026
 // Description: 
 
-// Version 1.0
+// Version 2.0
 // Author: Ephraim Tran & Benjamin Hoang
 // Date: 12/1/2026
-// Changes:
+// Changes: Added addresses to tasks created in setup, added TaskSuspend at the top of
+//         each task, create scheduler last in setup, seperated remaining time logic
+//         each task, changed task priority to lower than scheduler, implemented notifcations
 
 //INCLUDES
 #include <Wire.h>
@@ -23,6 +25,8 @@
 //GLOBALS
 LiquidCrystal_I2C lcd(LCD_ADDR, LCD_COLS, LCD_ROWS);
 bool ledState = false;
+int count = 1;
+char letter = 'A';
 
 // Total times for tasks
 const TickType_t ledTaskExecutionTime = 500 / portTICK_PERIOD_MS;      // 500 ms
@@ -35,13 +39,15 @@ volatile TickType_t remainingAlphabetTime = alphabetTaskExecutionTime;
 
 const TickType_t executionInterval = 100 / portTICK_PERIOD_MS; //Runtime before suspension (slice/quantum)
 
-TaskHandle_t ledTaskHandle;
-TaskHandle_t counterTaskHandle;
-TaskHandle_t alphabetTaskHandle;
+TaskHandle_t ledTaskHandle = NULL;
+TaskHandle_t counterTaskHandle = NULL;
+TaskHandle_t alphabetTaskHandle = NULL;
+TaskHandle_t scheduleTasksHandle = NULL;
 
-
+//
 void ledTask(void *arg) {
    // TODO: Blink an LED and update remaining time for this task
+   vTaskSuspend(NULL);
    while (1) {
       ledState = !ledState;
       digitalWrite(LED_PIN, ledState);
@@ -53,15 +59,16 @@ void ledTask(void *arg) {
          remainingLedTime = 0;
       }
       vTaskDelay(executionInterval);
+      xTaskNotifyGive(scheduleTasksHandle);
       vTaskSuspend(NULL);
    }
 }
 
-
+//
 void counterTask(void *arg) {
  // TODO: Print out an incrementing counter to your LCD, and 
  //       update remaining time for this task
-   int count = 1;
+   vTaskSuspend(NULL);
    while (1) {
       lcd.clear();
       lcd.setCursor(0, 0);
@@ -74,28 +81,76 @@ void counterTask(void *arg) {
          remainingCounterTime = 0;
       }
       vTaskDelay(executionInterval);
+      xTaskNotifyGive(scheduleTasksHandle);
       vTaskSuspend(NULL);
    }
 }
 
-
+//
 void alphabetTask(void *arg) {
  // TODO: Print out the alphabet to Serial, and update remaining
  //       time for this task
+   vTaskSuspend(NULL);
    while (1) {
-      if (remainingAlphabetTime >= executionInterval) {
+      Serial.println(letter);
+      letter++;
+      if (letter > 'Z') {
+            letter = 'A';
+            Serial.println();
+        }
 
+      if (remainingAlphabetTime >= executionInterval*5) {
+         remainingAlphabetTime -= executionInterval*5;
+      } else {
+         remainingAlphabetTime = 0;
       }
+      vTaskDelay(executionInterval*5);
+      xTaskNotifyGive(scheduleTasksHandle);
+      vTaskSuspend(NULL);
    }
 }
 
+//
 
 void scheduleTasks(void *arg) {
-   // TODO: Implement SRTF scheduling logic. This function should select the task with 
-   //       the shortest remaining time and run it. Once a task completes it should 
-   //       reset its remaining time.
-}
+    while (1) {
+        if (remainingLedTime == 0 && remainingCounterTime == 0 && remainingAlphabetTime == 0) {
+            remainingLedTime = ledTaskExecutionTime;
+            remainingCounterTime = counterTaskExecutionTime;
+            remainingAlphabetTime = alphabetTaskExecutionTime;
 
+            count = 1;
+            letter = 'A';
+        }
+
+        // Find task with shortest remaining time
+        TaskHandle_t nextTask = NULL;
+        TickType_t minTime = portMAX_DELAY;
+
+        if (remainingLedTime > 0 && remainingLedTime < minTime) {
+            minTime = remainingLedTime;
+            nextTask = ledTaskHandle;
+        }
+
+        if (remainingCounterTime > 0 && remainingCounterTime < minTime) {
+            minTime = remainingCounterTime;
+            nextTask = counterTaskHandle;
+        }
+
+        if (remainingAlphabetTime > 0 && remainingAlphabetTime < minTime) {
+            minTime = remainingAlphabetTime;
+            nextTask = alphabetTaskHandle;
+        }
+
+        // Resume selected task
+        if (nextTask != NULL) {
+            vTaskResume(nextTask);
+
+            // Wait until worker notifies scheduler
+            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        }
+    }
+}
 
 void setup() {
    Serial.begin(115200);
@@ -112,6 +167,9 @@ void setup() {
    //          2. Blink an LED
    //          3. Print a counter to the LCD
    //          4. Print the alphabet to Serial
-   
+   xTaskCreatePinnedToCore(ledTask, "LED Task", 2048, NULL, 2, &ledTaskHandle, 0);
+   xTaskCreatePinnedToCore(counterTask, "Counter Task", 2048, NULL, 2, &counterTaskHandle, 0);
+   xTaskCreatePinnedToCore(alphabetTask, "Alphabet Task", 2048, NULL, 2, &alphabetTaskHandle, 0);
+   xTaskCreatePinnedToCore(scheduleTasks, "Scheduler", 2048, NULL, 1, &scheduleTasksHandle, 0);
 }
 void loop() {}
