@@ -43,15 +43,17 @@ TaskHandle_t alphabetTaskHandle;
 void ledTask(void *arg) {
    // TODO: Blink an LED and update remaining time for this task
    while (1) {
-      if (remainingLedTime >= executionInterval) { //Is there enough time left to run
-         ledState = !ledState;
-         digitalWrite(LED_PIN, ledState);
+      ledState = !ledState;
+      digitalWrite(LED_PIN, ledState);
 
-         remainingLedTime -= executionInterval; //Update remaining time
-         vTaskSuspend(NULL);
+      // Update remaining time
+      if (remainingLedTime >= executionInterval) {
+         remainingLedTime -= executionInterval;
       } else {
-         vTaskDelay(1);
+         remainingLedTime = 0;
       }
+      vTaskDelay(executionInterval);
+      vTaskSuspend(NULL);
    }
 }
 
@@ -61,15 +63,18 @@ void counterTask(void *arg) {
  //       update remaining time for this task
    int count = 1;
    while (1) {
-      if (remainingCounterTime >= executionInterval) { //Needs correction according to chat
-         lcd.clear();
-         lcd.print(count);
-         count++;
+      lcd.clear();
+      lcd.setCursor(0, 0);
+      lcd.print(count);
+      count++;
+
+      if (remainingCounterTime >= executionInterval) {
          remainingCounterTime -= executionInterval;
-         vTaskSuspend(NULL);
       } else {
-         vTaskDelay(1);
+         remainingCounterTime = 0;
       }
+      vTaskDelay(executionInterval);
+      vTaskSuspend(NULL);
    }
 }
 
