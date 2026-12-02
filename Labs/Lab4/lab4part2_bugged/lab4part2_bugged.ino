@@ -1,12 +1,6 @@
-// Filename: lab4part2.ino
-// Author: Ephraim Tran & Benjamin Hoang
-// Date: 12/1/2026
+// Filename: lab4part2_bugged.ino
+// Date: 12/2/2026
 // Description: 
-
-// Version 1.0
-// Author: Ephraim Tran & Benjamin Hoang
-// Date: 12/1/2026
-// Changes: 
 
 /**
  * @file Lab4Part2_AIdraft.ino
