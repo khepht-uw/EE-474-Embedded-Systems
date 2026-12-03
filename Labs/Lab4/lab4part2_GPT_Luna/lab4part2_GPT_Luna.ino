@@ -5,7 +5,7 @@
 
 // Version 1.0
 // Author: Ephraim Tran & Benjamin Hoang
-// Date: 12/1/2026
+// Date: 12/2/2026
 // Changes: 
 
 /**
@@ -33,6 +33,8 @@
 // ---------------------------------------------------------------------------
 #define LDR_PIN           4
 #define LED_PIN           5
+#define SDA_PIN           14
+#define SCL_PIN           13
 #define LCD_ADDRESS       0x27
 #define LCD_COLUMNS       16
 #define LCD_ROWS          2
@@ -129,8 +131,7 @@ void setup() {
 
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
-
-  Wire.begin();
+  Wire.begin(SDA_PIN, SCL_PIN);
   lcd.init();
   lcd.backlight();
   printPaddedLcdLine(0, "Light Monitor");

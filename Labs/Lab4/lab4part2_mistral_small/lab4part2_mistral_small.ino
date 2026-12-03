@@ -1,13 +1,3 @@
-// Filename: lab4part2_mistral_small.ino
-// Author: Ephraim Tran & Benjamin Hoang & Mistral
-// Date: 12/2/2026
-// Description: 
-
-// Version 1.0
-// Author: Ephraim Tran & Benjamin Hoang
-// Date: 12/2/2026
-// Changes: 
-
 /**
  * @file Lab4Part2_AIdraft.ino
  * @brief Dual-Core Light Sensor and Anomaly Detection System using FreeRTOS.
@@ -85,6 +75,7 @@ void ARDUINO_ISR_ATTR onFlashTimer() {
   BaseType_t higherPriorityTaskWoken = pdFALSE;
   vTaskNotifyGiveFromISR(anomalyAlarmHandle, &higherPriorityTaskWoken);
   portYIELD_FROM_ISR(higherPriorityTaskWoken);
+  Serial.println("Timer ISR triggered");
 }
 
 /**
@@ -93,19 +84,27 @@ void ARDUINO_ISR_ATTR onFlashTimer() {
 void setup() {
   Serial.begin(115200);
   delay(500);
+  Serial.println("Serial begin");
+
+  // Initialize I2C
+  Wire.begin(14, 13);  // SDA, SCL pins
+  Serial.println("I2C initialized");
 
   // LCD
   lcd.init();
   lcd.backlight();
   lcd.setCursor(0, 0);
   lcd.print("Light Monitor");
+  Serial.println("LCD initialized");
 
   // Light sensor: 11 dB attenuation for the full input range
   analogSetPinAttenuation(LDR_PIN, ADC_11db);
+  Serial.println("Light sensor initialized");
 
   // Alarm LED via LEDC (core 3.x pin-based API)
   ledcAttach(LED_PIN, LEDC_FREQ_HZ, LEDC_RES_BITS);
   ledcWrite(LED_PIN, 0);
+  Serial.println("LED initialized");
 
   // Binary semaphores are created empty; give once so the first take succeeds
   lightSemaphore = xSemaphoreCreateBinary();
@@ -114,24 +113,28 @@ void setup() {
     while (true) { delay(1000); }
   }
   xSemaphoreGive(lightSemaphore);
+  Serial.println("Semaphore initialized");
 
   // Flash timer: configured now, started only during an alarm sequence
-  flashTimer = timerBegin(TIMER_FREQ_HZ);
+  flashTimer = timerBegin(TIMER_FREQ_HZ);  // Timer frequency
   timerAttachInterrupt(flashTimer, &onFlashTimer);
-  timerAlarm(flashTimer, (uint64_t)FLASH_PAUSE_MS * 1000, true, 0);
+  timerAlarm(flashTimer, FLASH_PAUSE_MS * 1000, true, 0);
   timerStop(flashTimer);
+  Serial.println("Flash timer initialized");
 
   // Core 0 tasks
   xTaskCreatePinnedToCore(lightDetectorTask, "LightDetector", 4096, NULL, 3,
                           &lightDetectorHandle, 0);
   xTaskCreatePinnedToCore(lcdTask, "LCDTask", 4096, NULL, 1,
                           &lcdTaskHandle, 0);
+  Serial.println("Core 0 tasks created");
 
   // Core 1 tasks
   xTaskCreatePinnedToCore(anomalyAlarmTask, "AnomalyAlarm", 4096, NULL, 2,
                           &anomalyAlarmHandle, 1);
   xTaskCreatePinnedToCore(primeCalculationTask, "PrimeCalc", 4096, NULL, 1,
                           &primeTaskHandle, 1);
+  Serial.println("Core 1 tasks created");
 }
 
 /**
@@ -170,6 +173,7 @@ void lightDetectorTask(void *pvParameters) {
       dataValid = true;
 
       xSemaphoreGive(lightSemaphore);   // signal that new data is ready
+      Serial.printf("Light Detector: Light Level = %d, SMA = %d\n", lightLevel, smaValue);
     }
 
     vTaskDelay(pdMS_TO_TICKS(SAMPLE_PERIOD_MS));
@@ -212,25 +216,21 @@ void lcdTask(void *pvParameters) {
 }
 
 /**
- * @brief Flashes the LED FLASH_COUNT times, using the hardware timer to time
+ * @brief Flashes the LED FLASH_COUNT times, using vTaskDelay to time
  *        the pause between flashes.
  */
 static void runFlashSequence() {
-  ulTaskNotifyTake(pdTRUE, 0);   // discard any stale timer notifications
-  timerRestart(flashTimer);
-  timerStart(flashTimer);
-
   for (int i = 0; i < FLASH_COUNT; i++) {
     ledcWrite(LED_PIN, LED_ON_DUTY);
     vTaskDelay(pdMS_TO_TICKS(FLASH_ON_MS));
     ledcWrite(LED_PIN, 0);
 
     if (i < FLASH_COUNT - 1) {
-      ulTaskNotifyTake(pdTRUE, portMAX_DELAY);   // wait for the timer period
+      vTaskDelay(pdMS_TO_TICKS(FLASH_PAUSE_MS));   // wait for the pause period
     }
   }
 
-  timerStop(flashTimer);
+  Serial.println("Flash sequence completed");
 }
 
 /**
@@ -271,6 +271,7 @@ void primeCalculationTask(void *pvParameters) {
       Serial.printf("[PRIME] %d\n", n);
       count++;
     }
+    vTaskDelay(pdMS_TO_TICKS(1));   // Add a small delay to avoid interruptions
   }
   Serial.printf("[PRIME] Done: %d primes found.\n", count);
   vTaskDelete(NULL);
@@ -283,7 +284,8 @@ void primeCalculationTask(void *pvParameters) {
  */
 bool isPrime(int n) {
   if (n < 2) return false;
-  if (n % 2 == 0) return n == 2;
+  if (n == 2) return true;
+  if (n % 2 == 0) return false;
   for (int i = 3; i * i <= n; i += 2) {
     if (n % i == 0) return false;
   }

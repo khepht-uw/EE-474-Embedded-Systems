@@ -1,0 +1,1237 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Code documentation for the ESP32-S3 dual-core light sensor and anomaly detection system">
+      
+      
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="./assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.5">
+    
+    
+      
+        <title>Documentation - Lab 4 Part II: Dual-Core Light Monitor</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="./assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="./assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL(".",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="" title="Lab 4 Part II: Dual-Core Light Monitor" class="md-header__button md-logo" aria-label="Lab 4 Part II: Dual-Core Light Monitor" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Lab 4 Part II: Dual-Core Light Monitor
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Documentation
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="" title="Lab 4 Part II: Dual-Core Light Monitor" class="md-nav__button md-logo" aria-label="Lab 4 Part II: Dual-Core Light Monitor" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    Lab 4 Part II: Dual-Core Light Monitor
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Documentation
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Documentation
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Overview
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Architecture
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tasks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#synchronization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Synchronization
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#measured-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Measured Behavior
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#function-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Function Reference
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Function Reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#lightdetectortask" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        lightDetectorTask
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lightleveldisplaytask" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        lightLevelDisplayTask
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#anomalyalarmtask" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        anomalyAlarmTask
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#isprime" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        isPrime
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#primecalculationtask" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        primeCalculationTask
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        setup
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        loop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#known-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Known Limitations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Verification Checklist
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Overview
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Architecture
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tasks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#synchronization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Synchronization
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#measured-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Measured Behavior
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#function-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Function Reference
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Function Reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#lightdetectortask" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        lightDetectorTask
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lightleveldisplaytask" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        lightLevelDisplayTask
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#anomalyalarmtask" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        anomalyAlarmTask
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#isprime" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        isPrime
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#primecalculationtask" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        primeCalculationTask
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        setup
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        loop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#known-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Known Limitations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Verification Checklist
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+
+<h1 id="esp32-s3-freertos-light-monitor-lab4part22">ESP32-S3 FreeRTOS Light Monitor (lab4part2.2)<a class="headerlink" href="#esp32-s3-freertos-light-monitor-lab4part22" title="Permanent link">&para;</a></h1>
+<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<p>This project samples a light-dependent resistor (LDR) on an ESP32-S3 every 500 ms, computes a 5-sample simple moving average (SMA), shows the raw reading and the SMA on a 16x2 I2C LCD, logs changes to the serial port, and flashes an LED three times when the SMA is above 3800 or below 300. A low-priority background task also searches for primes from 2 to 5000 and prints each one to the serial port. Work is split across the two cores with FreeRTOS tasks pinned by <code>xTaskCreatePinnedToCore</code>: Core 0 runs the light detector and the LCD display task, and Core 1 runs the anomaly alarm and the prime calculation task. The detector shares its latest values with the other tasks through a mutex-protected pair of variables and wakes the display and alarm tasks with one binary semaphore each.</p>
+<h2 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart TB
+    LDR["LDR sensor (GPIO 4)"]
+    LCD["LCD 16x2 (I2C address 0x27)"]
+    LED["LED (GPIO 5)"]
+    UART["Serial port (115200 baud)"]
+
+    subgraph Core0["Core 0"]
+        Det["lightDetectorTask (priority 3)"]
+        Disp["lightLevelDisplayTask (priority 2)"]
+    end
+
+    subgraph Core1["Core 1"]
+        Alarm["anomalyAlarmTask (priority 3)"]
+        Prime["primeCalculationTask (priority 1)"]
+    end
+
+    Data["Shared data: latestLightReading, latestSMA"]
+    DataMx["lightDataMutex"]
+    DispSem["displayDataReady (binary semaphore)"]
+    AlarmSem["alarmDataReady (binary semaphore)"]
+    SerMx["serialMutex"]
+
+    Det --&gt;|"reads"| LDR
+    Det --&gt;|"waits"| DataMx
+    Det --&gt;|"writes"| Data
+    Det --&gt;|"signals"| DispSem
+    Det --&gt;|"signals"| AlarmSem
+
+    Disp --&gt;|"waits"| DispSem
+    Disp --&gt;|"waits"| DataMx
+    Disp --&gt;|"reads"| Data
+    Disp --&gt;|"writes"| LCD
+
+    Alarm --&gt;|"waits"| AlarmSem
+    Alarm --&gt;|"waits"| DataMx
+    Alarm --&gt;|"reads"| Data
+    Alarm --&gt;|"writes"| LED
+
+    Disp &amp; Alarm &amp; Prime --&gt;|"waits"| SerMx
+    Disp &amp; Alarm &amp; Prime --&gt;|"writes"| UART</code></pre>
+<p>The code uses no task notifications and no timer ISRs. The only synchronization primitives are the four FreeRTOS semaphore or mutex objects shown above.</p>
+<h2 id="tasks">Tasks<a class="headerlink" href="#tasks" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Core</th>
+<th>Priority</th>
+<th>Stack (bytes)</th>
+<th>How it is paced (delay / notification / semaphore / ISR)</th>
+<th>Shared data used</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lightDetectorTask</code> (name "LightDetector")</td>
+<td>0</td>
+<td>3</td>
+<td>4096</td>
+<td>Delay: <code>vTaskDelayUntil</code> with a 500 ms period</td>
+<td>Writes <code>latestLightReading</code> and <code>latestSMA</code> under <code>lightDataMutex</code>; gives <code>displayDataReady</code> and <code>alarmDataReady</code></td>
+</tr>
+<tr>
+<td><code>lightLevelDisplayTask</code> (name "LightDisplay")</td>
+<td>0</td>
+<td>2</td>
+<td>4096</td>
+<td>Semaphore: blocks on <code>displayDataReady</code></td>
+<td>Reads <code>latestLightReading</code> and <code>latestSMA</code> under <code>lightDataMutex</code>; uses <code>serialMutex</code></td>
+</tr>
+<tr>
+<td><code>anomalyAlarmTask</code> (name "AnomalyAlarm")</td>
+<td>1</td>
+<td>3</td>
+<td>4096</td>
+<td>Semaphore: blocks on <code>alarmDataReady</code>; also <code>vTaskDelay</code> of 250 ms and 2000 ms while flashing</td>
+<td>Reads <code>latestSMA</code> under <code>lightDataMutex</code>; uses <code>serialMutex</code></td>
+</tr>
+<tr>
+<td><code>primeCalculationTask</code> (name "PrimeCalc")</td>
+<td>1</td>
+<td>1</td>
+<td>4096</td>
+<td>None: runs continuously and calls <code>taskYIELD()</code> after each number; deletes itself after 5000</td>
+<td>Uses <code>serialMutex</code> only</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition note">
+<p class="admonition-title">Arduino loop task</p>
+<p><code>setup()</code> and <code>loop()</code> run in the Arduino core's own <code>loopTask</code>, which this code does not create. Its core and priority come from the Arduino-ESP32 build configuration and cannot be determined from this file. After <code>setup()</code> finishes, <code>loop()</code> only calls <code>vTaskDelay(portMAX_DELAY)</code>.</p>
+</div>
+<h2 id="synchronization">Synchronization<a class="headerlink" href="#synchronization" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>sequenceDiagram
+    participant Det as lightDetectorTask
+    participant LDR as LDR on GPIO 4
+    participant Mx as lightDataMutex
+    participant DS as displayDataReady
+    participant AS as alarmDataReady
+    participant Disp as lightLevelDisplayTask
+    participant LCD as LCD
+    participant Alarm as anomalyAlarmTask
+    participant LED as LED on GPIO 5
+    participant SMx as serialMutex
+
+    Det-&gt;&gt;LDR: analogRead
+    Det-&gt;&gt;Det: update 5-sample window and compute SMA
+    Det-&gt;&gt;Mx: take
+    Det-&gt;&gt;Det: write latestLightReading and latestSMA
+    Det-&gt;&gt;Mx: give
+    Det-&gt;&gt;DS: give (signals display task)
+    Det-&gt;&gt;AS: give (signals alarm task)
+    Det-&gt;&gt;Det: vTaskDelayUntil 500 ms
+
+    DS--&gt;&gt;Disp: take succeeds
+    Disp-&gt;&gt;Mx: take
+    Disp-&gt;&gt;Disp: copy light and SMA
+    Disp-&gt;&gt;Mx: give
+    alt light or SMA differs from last displayed values
+        Disp-&gt;&gt;LCD: setCursor and print both rows
+        Disp-&gt;&gt;SMx: take
+        Disp-&gt;&gt;Disp: Serial print Light and SMA
+        Disp-&gt;&gt;SMx: give
+    else values unchanged
+        Disp-&gt;&gt;Disp: skip LCD and serial output
+    end
+
+    AS--&gt;&gt;Alarm: take succeeds
+    Alarm-&gt;&gt;Mx: take
+    Alarm-&gt;&gt;Alarm: copy SMA
+    Alarm-&gt;&gt;Mx: give
+    alt SMA above 3800 or below 300
+        Alarm-&gt;&gt;SMx: take
+        Alarm-&gt;&gt;Alarm: Serial print Anomaly detected
+        Alarm-&gt;&gt;SMx: give
+        loop 3 flashes
+            Alarm-&gt;&gt;LED: HIGH for 250 ms then LOW
+            Alarm-&gt;&gt;Alarm: wait 2000 ms after flashes 1 and 2 only
+        end
+    else SMA in range
+        Alarm-&gt;&gt;Alarm: go back to waiting on alarmDataReady
+    end</code></pre>
+<p><code>lightDataMutex</code> protects the pair <code>latestLightReading</code> and <code>latestSMA</code> so a reader never sees a reading from one sample paired with an SMA from another. <code>displayDataReady</code> and <code>alarmDataReady</code> are separate binary semaphores, each used as an event flag, so the detector can wake both consumers after every sample; a binary semaphore holds at most one pending signal, so repeated gives before a take are merged into one. <code>serialMutex</code> ensures that each multi-part <code>Serial.print</code> sequence from the display, alarm, and prime tasks is written without another task's output interleaved in the middle of it.</p>
+<h2 id="measured-behavior">Measured Behavior<a class="headerlink" href="#measured-behavior" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Value</th>
+<th>Unit</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sample period</td>
+<td>500</td>
+<td>ms</td>
+<td><code>SAMPLE_PERIOD_MS</code> in code</td>
+</tr>
+<tr>
+<td>Alarm flash on-time</td>
+<td>250</td>
+<td>ms</td>
+<td><code>ALARM_FLASH_MS</code> in code</td>
+</tr>
+<tr>
+<td>Alarm pause between flashes</td>
+<td>2000</td>
+<td>ms</td>
+<td><code>ALARM_GAP_MS</code> in code</td>
+</tr>
+<tr>
+<td>Alarm total duration per trigger</td>
+<td>4750</td>
+<td>ms</td>
+<td>3 x 250 ms flashes + 2 x 2000 ms pauses, from the code's delays</td>
+</tr>
+<tr>
+<td>Anomaly thresholds</td>
+<td>SMA &gt; 3800 or SMA &lt; 300</td>
+<td>ADC counts (12-bit, 0 to 4095)</td>
+<td><code>ANOMALY_HIGH</code> and <code>ANOMALY_LOW</code> in code</td>
+</tr>
+<tr>
+<td>SMA window size</td>
+<td>5</td>
+<td>samples</td>
+<td>Array size in <code>lightDetectorTask</code></td>
+</tr>
+<tr>
+<td>Prime search range</td>
+<td>2 to 5000</td>
+<td>integers</td>
+<td><code>PRIME_LIMIT</code> in code</td>
+</tr>
+<tr>
+<td>Actual measured sample-to-sample jitter</td>
+<td>Not measured</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>LCD update latency</td>
+<td>Not measured</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>Stack high-water marks</td>
+<td>Not measured</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>CPU load per core</td>
+<td>Not measured</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>Time for the prime task to finish</td>
+<td>Not measured</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition note">
+<p class="admonition-title">Derived values</p>
+<p>The 4750 ms alarm duration is computed from the delays in the code, not measured with an instrument.</p>
+</div>
+<h2 id="function-reference">Function Reference<a class="headerlink" href="#function-reference" title="Permanent link">&para;</a></h2>
+<h3 id="lightdetectortask">lightDetectorTask<a class="headerlink" href="#lightdetectortask" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Purpose:</strong> Reads the LDR once per period, maintains a 5-element circular window, computes the integer average (SMA), stores both values in the shared variables, and signals the display and alarm tasks. On the first pass it fills the whole window with the first real reading so the SMA does not include startup zeros.</li>
+<li><strong>Parameters:</strong> <code>void *arg</code>, unused.</li>
+<li><strong>Return value:</strong> None. The function never returns.</li>
+<li><strong>Called by:</strong> FreeRTOS, as the entry point of the "LightDetector" task created in <code>setup()</code> on Core 0.</li>
+<li><strong>Thread-safety notes:</strong> Takes <code>lightDataMutex</code> before writing the shared values and releases it before giving the two semaphores. The window array is local to the task and is not shared. The mutex take uses <code>portMAX_DELAY</code>; the semaphore gives only happen if the take succeeded.</li>
+</ul>
+<h3 id="lightleveldisplaytask">lightLevelDisplayTask<a class="headerlink" href="#lightleveldisplaytask" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Purpose:</strong> Waits for a new sample, copies the latest values, and updates both LCD rows and the serial log only if the raw reading or the SMA differs from what was last displayed.</li>
+<li><strong>Parameters:</strong> <code>void *arg</code>, unused.</li>
+<li><strong>Return value:</strong> None. The function never returns.</li>
+<li><strong>Called by:</strong> FreeRTOS, as the entry point of the "LightDisplay" task on Core 0.</li>
+<li><strong>Thread-safety notes:</strong> Copies the shared values while holding <code>lightDataMutex</code> and releases it before touching the LCD or serial port. Serial output is wrapped in <code>serialMutex</code>. The LCD is not protected by a mutex; after <code>setup()</code> finishes this task is the only one that uses it.</li>
+</ul>
+<h3 id="anomalyalarmtask">anomalyAlarmTask<a class="headerlink" href="#anomalyalarmtask" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Purpose:</strong> Waits for a new sample, copies the latest SMA, and if it is above 3800 or below 300, prints an anomaly message and flashes the LED three times (250 ms on, 2000 ms off between flashes).</li>
+<li><strong>Parameters:</strong> <code>void *arg</code>, unused.</li>
+<li><strong>Return value:</strong> None. The function never returns.</li>
+<li><strong>Called by:</strong> FreeRTOS, as the entry point of the "AnomalyAlarm" task on Core 1.</li>
+<li><strong>Thread-safety notes:</strong> Reads the SMA under <code>lightDataMutex</code> and prints under <code>serialMutex</code>. The LED pin is configured as an output at the start of this task, and also in <code>setup()</code>. While the task is flashing (4750 ms) it is not waiting on <code>alarmDataReady</code>, so new signals are merged into at most one pending signal.</li>
+</ul>
+<h3 id="isprime">isPrime<a class="headerlink" href="#isprime" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Purpose:</strong> Tests whether a 32-bit unsigned integer is prime by trial division by odd divisors up to the square root (written as <code>divisor &lt;= number / divisor</code>).</li>
+<li><strong>Parameters:</strong> <code>uint32_t number</code>, the value to test.</li>
+<li><strong>Return value:</strong> <code>bool</code>: <code>true</code> if the number is prime, <code>false</code> otherwise (numbers below 2 and even numbers other than 2 return <code>false</code>).</li>
+<li><strong>Called by:</strong> <code>primeCalculationTask</code>, on Core 1.</li>
+<li><strong>Thread-safety notes:</strong> Pure function with no shared state; safe to call from any task.</li>
+</ul>
+<h3 id="primecalculationtask">primeCalculationTask<a class="headerlink" href="#primecalculationtask" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Purpose:</strong> Loops from 2 to <code>PRIME_LIMIT</code> (5000), prints each prime found to the serial port, yields after each number, and deletes itself when done.</li>
+<li><strong>Parameters:</strong> <code>void *arg</code>, unused.</li>
+<li><strong>Return value:</strong> None. It ends by calling <code>vTaskDelete(nullptr)</code> rather than returning.</li>
+<li><strong>Called by:</strong> FreeRTOS, as the entry point of the "PrimeCalc" task on Core 1.</li>
+<li><strong>Thread-safety notes:</strong> Serial output is wrapped in <code>serialMutex</code>. It uses no other shared data.</li>
+</ul>
+<h3 id="setup">setup<a class="headerlink" href="#setup" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Purpose:</strong> Initializes serial output at 115200 baud, sets the ADC to 12-bit resolution, configures the LDR and LED pins, initializes I2C and the LCD (showing "Light monitor"), creates the mutexes and binary semaphores, and creates the four pinned tasks. If object or task creation fails, it prints an error and loops forever.</li>
+<li><strong>Parameters:</strong> None.</li>
+<li><strong>Return value:</strong> None.</li>
+<li><strong>Called by:</strong> The Arduino-ESP32 core's <code>loopTask</code>, once at startup.</li>
+<li><strong>Thread-safety notes:</strong> Runs before the application tasks exist, so its LCD and serial use is not guarded. The task-creation failure message is printed without <code>serialMutex</code> while some tasks may already be running.</li>
+</ul>
+<h3 id="loop">loop<a class="headerlink" href="#loop" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Purpose:</strong> Intentionally idle; all work is done by the pinned tasks. It calls <code>vTaskDelay(portMAX_DELAY)</code> so the Arduino loop task blocks.</li>
+<li><strong>Parameters:</strong> None.</li>
+<li><strong>Return value:</strong> None.</li>
+<li><strong>Called by:</strong> The Arduino-ESP32 core's <code>loopTask</code>, repeatedly.</li>
+<li><strong>Thread-safety notes:</strong> Touches no shared data.</li>
+</ul>
+<h2 id="known-limitations">Known Limitations<a class="headerlink" href="#known-limitations" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The file header fields "Description" and the version "Changes" are empty, so they say nothing about the intended behavior.</li>
+<li>The comment in <code>primeCalculationTask</code> says <code>taskYIELD()</code> lets "other tasks" run. In FreeRTOS, <code>taskYIELD()</code> only switches to another ready task of equal or higher priority on the same core. The prime task never blocks, so lower-priority work on Core 1, including the idle task, may be starved. Whether this triggers a watchdog depends on the build configuration and was not verified.</li>
+<li>The alarm task cannot react to samples while it is flashing (4750 ms, about 9.5 sample periods). The binary semaphore keeps only one pending signal, so intermediate samples are not checked individually. If the SMA is still out of range when the flash sequence ends, the pending signal makes the sequence start again right away, with no pause between sequences.</li>
+<li>The constant <code>ALARM_GAP_MS</code> is applied only between flashes (after flashes 1 and 2), not after the third flash.</li>
+<li>The display task logs to serial only when the raw reading or SMA changes, so repeated identical samples are not logged.</li>
+<li>The LCD padding strings can write more characters than the 16 visible columns on row 0 (for example "Light: 4095" followed by 6 spaces is 17 characters). The visible effect was not verified.</li>
+<li>Stack sizes of 4096 bytes are fixed values in code; they were not checked against actual stack usage.</li>
+<li>The code does not set the ADC attenuation, so the input range depends on the Arduino-ESP32 default, which is not stated in this code.</li>
+<li><code>pinMode(LED_PIN, OUTPUT)</code> and <code>digitalWrite(LED_PIN, LOW)</code> are executed both in <code>setup()</code> and at the start of <code>anomalyAlarmTask</code>; the second set is redundant.</li>
+<li>No return values from <code>lcd.init()</code> or <code>Wire.begin()</code> are checked, so an LCD or I2C failure would go unreported.</li>
+<li>The core and priority of the Arduino <code>loopTask</code> are not set by this code and are therefore unknown from the source alone.</li>
+</ul>
+<h2 id="verification-checklist">Verification Checklist<a class="headerlink" href="#verification-checklist" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Claim</th>
+<th>Section</th>
+<th>Verified by</th>
+<th>Correct?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The LDR is read on GPIO 4</td>
+<td>Architecture</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>The LED is on GPIO 5</td>
+<td>Architecture</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>The LCD is on I2C address 0x27 and is 16x2</td>
+<td>Architecture</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>SDA is GPIO 14 and SCL is GPIO 13</td>
+<td>Function Reference (setup)</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Serial baud rate is 115200</td>
+<td>Architecture</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>lightDetectorTask</code> runs on Core 0 at priority 3</td>
+<td>Tasks</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>lightLevelDisplayTask</code> runs on Core 0 at priority 2</td>
+<td>Tasks</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>anomalyAlarmTask</code> runs on Core 1 at priority 3</td>
+<td>Tasks</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>primeCalculationTask</code> runs on Core 1 at priority 1</td>
+<td>Tasks</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Every task has a 4096-byte stack</td>
+<td>Tasks</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>The detector is paced with <code>vTaskDelayUntil</code> at 500 ms</td>
+<td>Tasks</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>The display task is paced by <code>displayDataReady</code></td>
+<td>Tasks</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>The alarm task is paced by <code>alarmDataReady</code> and uses delays of 250 ms and 2000 ms while flashing</td>
+<td>Tasks</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>There are no task notifications and no timer ISRs in the code</td>
+<td>Architecture</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Sample period is 500 ms</td>
+<td>Measured Behavior</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Alarm flash on-time is 250 ms</td>
+<td>Measured Behavior</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Alarm pause between flashes is 2000 ms</td>
+<td>Measured Behavior</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Alarm total duration per trigger is 4750 ms</td>
+<td>Measured Behavior</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Anomaly thresholds are SMA &gt; 3800 or SMA &lt; 300</td>
+<td>Measured Behavior</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>SMA window size is 5 samples</td>
+<td>Measured Behavior</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Prime search range is 2 to 5000</td>
+<td>Measured Behavior</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>ADC resolution is set to 12 bits (0 to 4095)</td>
+<td>Measured Behavior</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>The alarm flashes three times with a pause only after flashes 1 and 2</td>
+<td>Synchronization</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>4750 ms is about 9.5 sample periods</td>
+<td>Known Limitations</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>The overview example "Light: 4095" plus 6 spaces is 17 characters</td>
+<td>Known Limitations</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>The first-sample window seeding uses the first real reading</td>
+<td>Function Reference</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":".","features":["content.code.copy","content.tooltips","navigation.top","navigation.tracking","search.highlight","toc.follow"],"redirect":null,"search":"./assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="./assets/javascripts/bundle.ef37db6d.min.js"></script>
+      
+      
+    
+  </body>
+</html>

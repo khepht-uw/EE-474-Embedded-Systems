@@ -1,0 +1,77 @@
+# =============================================================================
+# Lab 4 Part II documentation: Zensical configuration
+#
+# You should not need to edit this file. Write your documentation in
+# docs/index.md. TAs build every submission with this same configuration,
+# so anything that depends on changes here will not render for grading.
+#
+# Tested with zensical==0.1.3
+# =============================================================================
+
+[project]
+site_name = "Lab 4 Part II: Dual-Core Light Monitor"
+site_description = "Code documentation for the ESP32-S3 dual-core light sensor and anomaly detection system"
+nav = [
+  { "Documentation" = "index.md" },
+]
+
+[project.theme]
+language = "en"
+features = [
+  "content.code.copy",
+  "content.tooltips",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "toc.follow",
+]
+
+# Light / dark mode: follows the system setting, with a toggle in the header
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+primary = "deep-purple"
+accent = "amber"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "deep-purple"
+accent = "amber"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "deep-purple"
+accent = "amber"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+# Markdown features used by the template: tables, admonitions (!!! note),
+# collapsible blocks (??? note), code highlighting, and Mermaid diagrams.
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.betterem = {}
+pymdownx.details = {}
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.mark = {}
+pymdownx.smartsymbols = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tasklist.custom_checkbox = true
+pymdownx.tilde = {}
