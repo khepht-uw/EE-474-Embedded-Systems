@@ -3,10 +3,10 @@
 // Date: 12/1/2026
 // Description: 
 
-// Version 1.0
+// Version 1.1
 // Author: Ephraim Tran & Benjamin Hoang
 // Date: 12/1/2026
-// Changes: 
+// Changes: Added debugging println in setup for testing, adjusted wiring definitions
 
 /**
  * @file Lab4Part2_Fixed.ino
@@ -93,6 +93,7 @@ void ARDUINO_ISR_ATTR onFlashTimer() {
 void setup() {
   Serial.begin(115200);
   delay(500);
+  Serial.println("Serial begin!"); //Added tester
 
   // LCD
   Wire.begin(SDA_PIN, SCL_PIN);
