@@ -34,7 +34,7 @@
 #define LED_ON_DUTY       255      ///< Full brightness
 
 #define WINDOW_SIZE       5        ///< Simple moving average window size
-#define SMA_HIGH_THRESH   3800     ///< Upper anomaly threshold
+#define SMA_HIGH_THRESH   3000     ///< Upper anomaly threshold
 #define SMA_LOW_THRESH    300      ///< Lower anomaly threshold
 #define SAMPLE_PERIOD_MS  100      ///< Light sampling period
 
