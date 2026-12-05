@@ -1,14 +1,20 @@
 // Filename: lab4part1.ino
 // Author: Ephraim Tran & Benjamin Hoang
 // Date: 12/1/2026
-// Description: 
+// Description: This program implements a simple task
+// scheduler using FreeRTOS on an ESP32. It creates
+// three tasks: one to blink an LED, one to print a
+// counter to an LCD, and one to print the alphabet to
+// Serial. The scheduler manages the execution of these
+// tasks based on their remaining execution time,
+// ensuring that each task gets a fair share of CPU time (SRTF).
 
-// Version 2.0
+// Version 2.2
 // Author: Ephraim Tran & Benjamin Hoang
 // Date: 12/1/2026
 // Changes: Added addresses to tasks created in setup, added TaskSuspend at the top of
-//         each task, create scheduler last in setup, seperated remaining time logic
-//         each task, changed task priority to lower than scheduler, implemented notifcations
+//          each task, create scheduler last in setup, changed task priority to be
+//          lower than scheduler, implemented notifcations
 
 //INCLUDES
 #include <Wire.h>
@@ -44,7 +50,10 @@ TaskHandle_t counterTaskHandle = NULL;
 TaskHandle_t alphabetTaskHandle = NULL;
 TaskHandle_t scheduleTasksHandle = NULL;
 
-//
+// Name: ledTask
+// Description: Blink an LED and update remaining time for this task
+// Parameters: void *arg - pointer to arguments passed to the task (not used in this case)
+// Returns: nothing (void)
 void ledTask(void *arg) {
    // TODO: Blink an LED and update remaining time for this task
    vTaskSuspend(NULL);
@@ -64,7 +73,10 @@ void ledTask(void *arg) {
    }
 }
 
-//
+// Name: counterTask
+// Description: Print out an incrementing counter to your LCD, and update remaining time for this task
+// Parameters: void *arg - pointer to arguments passed to the task (not used in this case)
+// Returns: nothing (void)
 void counterTask(void *arg) {
  // TODO: Print out an incrementing counter to your LCD, and 
  //       update remaining time for this task
@@ -86,23 +98,25 @@ void counterTask(void *arg) {
    }
 }
 
-//
+// Name: alphabetTask
+// Description: Print out the alphabet to Serial, and update remaining
+//       time for this task
+// Parameters: void *arg - pointer to arguments passed to the task (not used in this case)
+// Returns: nothing (void)
 void alphabetTask(void *arg) {
- // TODO: Print out the alphabet to Serial, and update remaining
- //       time for this task
    vTaskSuspend(NULL);
    while (1) {
       Serial.println(letter);
       letter++;
       if (letter > 'Z') {
-            letter = 'A';
-            Serial.println();
-        }
+         letter = 'A';
+         Serial.println();
+         }
 
       if (remainingAlphabetTime >= executionInterval*5) {
-         remainingAlphabetTime -= executionInterval*5;
-      } else {
-         remainingAlphabetTime = 0;
+         remainingAlphabetTime -= executionInterval*5; // Alphabet task takes 5x longer
+      } else {                                         // than the other 2 because it's
+         remainingAlphabetTime = 0;                    // alloted so much more time.
       }
       vTaskDelay(executionInterval*5);
       xTaskNotifyGive(scheduleTasksHandle);
@@ -110,8 +124,10 @@ void alphabetTask(void *arg) {
    }
 }
 
-//
-
+// Name: scheduleTasks
+// Description: Schedule the execution of the three tasks based on their remaining time
+// Parameters: void *arg - pointer to arguments passed to the task (not used in this case)
+// Returns: nothing (void)
 void scheduleTasks(void *arg) {
     while (1) {
         if (remainingLedTime == 0 && remainingCounterTime == 0 && remainingAlphabetTime == 0) {
@@ -167,9 +183,9 @@ void setup() {
    //          2. Blink an LED
    //          3. Print a counter to the LCD
    //          4. Print the alphabet to Serial
-   xTaskCreatePinnedToCore(ledTask, "LED Task", 2048, NULL, 2, &ledTaskHandle, 0);
-   xTaskCreatePinnedToCore(counterTask, "Counter Task", 2048, NULL, 2, &counterTaskHandle, 0);
-   xTaskCreatePinnedToCore(alphabetTask, "Alphabet Task", 2048, NULL, 2, &alphabetTaskHandle, 0);
-   xTaskCreatePinnedToCore(scheduleTasks, "Scheduler", 2048, NULL, 1, &scheduleTasksHandle, 0);
+   xTaskCreatePinnedToCore(ledTask, "LED Task", 2048, NULL, 1, &ledTaskHandle, 0);
+   xTaskCreatePinnedToCore(counterTask, "Counter Task", 2048, NULL, 1, &counterTaskHandle, 0);
+   xTaskCreatePinnedToCore(alphabetTask, "Alphabet Task", 2048, NULL, 1, &alphabetTaskHandle, 0);
+   xTaskCreatePinnedToCore(scheduleTasks, "Scheduler", 2048, NULL, 2, &scheduleTasksHandle, 0);
 }
 void loop() {}

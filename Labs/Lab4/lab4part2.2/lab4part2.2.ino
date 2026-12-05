@@ -1,13 +1,21 @@
 // Filename: lab4part2.2.ino
 // Author: Ephraim Tran & Benjamin Hoang
 // Date: 12/2/2026
-// Description: 
+// Description: This program implements a light monitoring
+// system using FreeRTOS on an ESP32. It creates four
+// tasks: one to detect light levels, one to display the
+// light levels on an LCD, one to trigger an alarm for
+// anomalies, and one to calculate prime numbers. The
+// system uses semaphores for synchronization and ensures
+// that each task operates efficiently without blocking
+// others on dual cores.
 
 // Version 1.0
 // Author: Ephraim Tran & Benjamin Hoang
 // Date: 12/2/2026
 // Changes: 
 
+// INCLUDES
 #include <Arduino.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
@@ -15,7 +23,7 @@
 #include <freertos/task.h>
 #include <freertos/semphr.h>
 
-// Hardware pins and LCD configuration
+// DEFINES
 #define LED_PIN   5
 #define SDA_PIN   14
 #define SCL_PIN   13
@@ -24,7 +32,7 @@
 #define LCD_ROWS  2
 #define LDR_PIN   4
 
-// Sampling and behavior settings
+// GLOBALS
 static constexpr uint32_t SAMPLE_PERIOD_MS = 500;
 static constexpr uint32_t ALARM_FLASH_MS = 250;
 static constexpr uint32_t ALARM_GAP_MS = 2000;
@@ -44,6 +52,12 @@ static SemaphoreHandle_t displayDataReady = nullptr;
 static SemaphoreHandle_t alarmDataReady = nullptr;
 static SemaphoreHandle_t serialMutex = nullptr;
 
+// Name: lightDetectorTask
+// Description: Detect light levels using an LDR, compute a
+// simple moving average (SMA), and notify other tasks
+//when new data is available
+// Parameters: void *arg - pointer to arguments passed to the task (not used in this case)
+// Returns: nothing (void)
 void lightDetectorTask(void *arg) {
   uint16_t readings[5] = {0, 0, 0, 0, 0};
   uint8_t nextIndex = 0;
@@ -80,6 +94,11 @@ void lightDetectorTask(void *arg) {
   }
 }
 
+// Name: lightLevelDisplayTask
+// Description: Display the latest light level and SMA on an
+// LCD, and log to Serial
+// Parameters: void *arg - pointer to arguments passed to the task (not used in this case)
+// Returns: nothing (void)
 void lightLevelDisplayTask(void *arg) {
   uint16_t lastDisplayedLight = UINT16_MAX;
   uint16_t lastDisplayedSMA = UINT16_MAX;
@@ -118,7 +137,11 @@ void lightLevelDisplayTask(void *arg) {
     }
   }
 }
-
+  
+// Name: anomalyAlarmTask
+// Description: Monitor the SMA for anomalies and trigger an alarm if detected
+// Parameters: void *arg - pointer to arguments passed to the task (not used in this case)
+// Returns: nothing (void)
 void anomalyAlarmTask(void *arg) {
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
@@ -158,6 +181,10 @@ static bool isPrime(uint32_t number) {
   return true;
 }
 
+// Name: primeCalculationTask
+// Description: Calculate prime numbers up to a limit and log them to Serial
+// Parameters: void *arg - pointer to arguments passed to the task (not used in this case)
+// Returns: nothing (void)
 void primeCalculationTask(void *arg) {
   for (uint32_t number = 2; number <= PRIME_LIMIT; ++number) {
     if (isPrime(number)) {
