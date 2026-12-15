@@ -1,4 +1,4 @@
-// Filename: study_buddy_part1_2.ino
+// Filename: study_buddy_v4.ino
 // Author: Ephraim Tran & Benjamin Hoang
 // Date: 12/9/2026
 // Description: Buttons + LCD + countdown timer + buzzer + double-clap lamp
@@ -14,6 +14,12 @@
 // noise parameters for it.
 // Added motion sensing and a sleep mode, so that if theres no motion or sound at the clapping
 // threshold detected for 1min, it enters a sleep mode
+
+// Version 4.0
+// Date: 12/14/2026
+// Changes: loudness is now computed at 50 Hz (20 ms window) and sent through qLoudness to a new
+// 64 Hz LedTask (woken by an esp_timer) that smooths it and drives the red LED.
+// Added debug pins for scope measurements.
 
 //INCLUDES
 #include <Arduino.h>
@@ -37,6 +43,8 @@
 #define LEDR_PIN    41    // brightness follows ambient noise level (PWM)
 #define MOSFET_GATE 2     // lamp LEDs
 #define PIR_PIN     1     // motion sensor (HIGH = motion)
+#define DBG_NOISE_PIN 7   // toggles once per 50 Hz loudness result (scope: 25 Hz square wave)
+#define DBG_LED_PIN   15  // toggles once per 64 Hz LED update (scope: 32 Hz square wave)
 //Avoid pins 26-37, 19, 20, 0, 3, 45, 46, 43, 44, 48, 38
 
 //GLOBALS
@@ -61,11 +69,16 @@ const uint32_t CLAP_UNMUTE_MS     = 700;     // stay deaf this long after the al
 // The noise sensor is binary (HIGH = louder than its pot threshold), so loudness is
 // estimated as the fraction of time the output is HIGH (duty cycle) over a short window.
 const int      NOISE_ACTIVE_LEVEL = HIGH;    // flip to LOW if your module's DO is inverted
-const uint32_t NOISE_WINDOW_MS    = 50;      // 1 sample/ms -> one duty reading every 50 ms
+const uint32_t NOISE_WINDOW_MS    = 20;      // 1 sample/ms -> one duty reading every 20 ms (50 Hz)
 const uint32_t NOISE_FULL_DUTY    = 60;      // duty % that counts as "max noise" (LED full bright)
 const uint32_t NOISE_PWM_FREQ     = 5000;
 const uint8_t  NOISE_PWM_RES      = 8;       // 0..255
 const uint8_t  NOISE_PWM_CHANNEL  = 4;       // explicit channel so it doesn't share a LEDC timer with the buzzer
+
+// ---- LED update (64 Hz) ----
+const uint64_t LED_PERIOD_US      = 15625;   // 1 s / 64
+const float    LED_ATTACK         = 0.2f;    // fraction of the gap closed per update when getting louder
+const float    LED_DECAY          = 1.0f / 32.0f;   // same, when getting quieter
 
 enum EvType : uint8_t { EV_ALARM, EV_UP, EV_DOWN, EV_TICK, EV_DOUBLE_CLAP, EV_MOTION, EV_SLEEP_TIMEOUT, EV_CLAP };
 enum TState : uint8_t { T_SET, T_RUNNING, T_PAUSED, T_RINGING, T_SLEEP };
@@ -75,15 +88,17 @@ struct Status { TState state; uint32_t remainingS; };
 LiquidCrystal_I2C lcd(0x27, 16, 2);
 QueueHandle_t     qEvents;        // EvType, length 16, drop newest if full
 QueueHandle_t     qClaps;         // uint32_t timestamps (ms), length 8, drop newest if full
+QueueHandle_t     qLoudness;      // uint8_t duty 0..100, length 1, newest value overwrites
 SemaphoreHandle_t statusMutex;
 Status            gStatus = { T_SET, DEFAULT_SEC };
 TaskHandle_t      hInput;
+TaskHandle_t      hLed;
 esp_timer_handle_t hSleepTimer;           // one-shot inactivity timer, restarted on every activity
 volatile uint32_t gDrops = 0;
 volatile bool     gAlarmActive = false;   // written by ControllerTask, read by soundISR
 volatile uint32_t gMuteUntil = 0;         // ms; stay deaf until this time
-volatile uint8_t  gNoise = 0;             // smoothed noise level 0..100, written by NoiseTask (for LCD etc.)
-volatile bool     gAsleep = false;        // written by ControllerTask, read by NoiseTask
+volatile uint8_t  gNoise = 0;             // smoothed noise level 0..100, written by LedTask (for LCD etc.)
+volatile bool     gAsleep = false;        // written by ControllerTask, read by NoiseTask and LedTask
 
 // ---------------------------------------------------------------- helpers
 static void postEvent(EvType t) {
@@ -93,6 +108,7 @@ static void postEvent(EvType t) {
 // ---------------------------------------------------------------- timers
 void tickCb(void *) { postEvent(EV_TICK); }
 void sleepCb(void *) { postEvent(EV_SLEEP_TIMEOUT); }   // inactivity period elapsed
+void ledCb(void *)  { xTaskNotifyGive(hLed); }          // 64 Hz wake-up for LedTask
 
 // ---------------------------------------------------------------- button ISRs
 void IRAM_ATTR alarmISR() { BaseType_t w = pdFALSE; xTaskNotifyFromISR(hInput, 1, eSetBits, &w); portYIELD_FROM_ISR(w); }
@@ -161,20 +177,18 @@ void clapTask(void *) {
   }
 }
 
-// ---------------------------------------------------------------- NoiseTask (1 kHz sampling)
-// Samples the binary noise sensor every 1 ms. Every NOISE_WINDOW_MS the fraction of HIGH
-// samples (duty cycle) is turned into a 0..100 level: louder noise keeps the output HIGH
-// longer. The level is smoothed (fast attack, slow decay so the LED doesn't flicker), then
-// squared for a rough gamma curve so the LED looks linear to the eye, and sent to the LED PWM.
-// While the device is asleep the LED is forced off and sampling slows to a crawl.
+// ---------------------------------------------------------------- NoiseTask (1 kHz sampling, 50 Hz result)
+// Samples the binary noise sensor every 1 ms. Every 20 ms the fraction of HIGH samples
+// (duty cycle, 0..100) is published to qLoudness. Sampling slows to a crawl while asleep.
 void noiseTask(void *) {
   TickType_t last = xTaskGetTickCount();
   uint32_t highCount = 0, n = 0;
-  int level = 0;                                   // smoothed 0..100
+  bool dbg = false;
   for (;;) {
     if (gAsleep) {
-      ledcWrite(LEDR_PIN, 0);
-      gNoise = 0; level = 0; highCount = 0; n = 0;
+      uint8_t zero = 0;
+      xQueueOverwrite(qLoudness, &zero);           // no stale value left over for wake-up
+      highCount = 0; n = 0;
       vTaskDelay(pdMS_TO_TICKS(100));
       last = xTaskGetTickCount();                  // restart the 1 kHz schedule cleanly on wake
       continue;
@@ -182,20 +196,39 @@ void noiseTask(void *) {
     if (digitalRead(NOISE_PIN) == NOISE_ACTIVE_LEVEL) highCount++;
     n++;
     if (n >= NOISE_WINDOW_MS) {
-      int duty   = (int)((highCount * 100) / n);               // 0..100 %
-      int target = (duty * 100) / (int)NOISE_FULL_DUTY;        // rescale so NOISE_FULL_DUTY -> 100
-      if (target > 100) target = 100;
-
-      if (target > level) level += (target - level + 1) / 2;   // attack: jump up quickly
-      else                level -= (level - target + 7) / 8;   // decay: fall slowly (~0.4 s)
-
-      gNoise = (uint8_t)level;
-      uint32_t pwm = ((uint32_t)level * level * 255UL) / 10000UL;   // gamma ~2
-      ledcWrite(LEDR_PIN, pwm);
-
+      uint8_t duty = (uint8_t)((highCount * 100) / n);
+      xQueueOverwrite(qLoudness, &duty);
+      dbg = !dbg;
+      digitalWrite(DBG_NOISE_PIN, dbg);
       highCount = 0; n = 0;
     }
     vTaskDelayUntil(&last, pdMS_TO_TICKS(1));
+  }
+}
+
+// ---------------------------------------------------------------- LedTask (64 Hz)
+// Smooths the latest loudness (fast attack, slow decay), applies a rough gamma curve and
+// drives the red LED. LED is off while asleep.
+void ledTask(void *) {
+  float level = 0.0f;                              // smoothed 0..100
+  uint8_t duty = 0;
+  bool dbg = false;
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);       // woken by the 64 Hz esp_timer
+    xQueuePeek(qLoudness, &duty, 0);               // keeps the old value if nothing is there yet
+
+    float target = (duty * 100.0f) / NOISE_FULL_DUTY;
+    if (target > 100.0f) target = 100.0f;
+
+    if (gAsleep)             level = 0.0f;
+    else if (target > level) level += (target - level) * LED_ATTACK;
+    else                     level += (target - level) * LED_DECAY;
+
+    gNoise = (uint8_t)level;
+    ledcWrite(LEDR_PIN, (uint32_t)(level * level * 255.0f / 10000.0f));   // gamma ~2
+
+    dbg = !dbg;
+    digitalWrite(DBG_LED_PIN, dbg);
   }
 }
 
@@ -245,7 +278,7 @@ static void noteActivity() {
 static void enterSleep() {
   cPrevState = cState;
   cState = T_SLEEP;
-  gAsleep = true;                                    // NoiseTask turns the red LED off
+  gAsleep = true;                                    // LedTask turns the red LED off
   cLampOn = false;
   digitalWrite(MOSFET_GATE, LOW);                    // lamp off (stays off after waking)
   Serial.printf("[%lu ms] SLEEP - no activity for %lu s\n", (unsigned long)millis(), (unsigned long)SLEEP_AFTER_S);
@@ -403,7 +436,7 @@ static void startTimer(esp_timer_cb_t cb, const char *name, uint64_t periodUs) {
 void setup() {
   Serial.begin(115200);
   delay(500);
-  Serial.println("Study Buddy parts 1+2 starting");
+  Serial.println("Study Buddy v4 starting");
 
   pinMode(ALRM_BTN, INPUT_PULLUP);
   pinMode(UP_BTN, INPUT_PULLUP);
@@ -411,6 +444,8 @@ void setup() {
   pinMode(SOUND_PIN, INPUT);
   pinMode(NOISE_PIN, INPUT);
   pinMode(PIR_PIN, INPUT);
+  pinMode(DBG_NOISE_PIN, OUTPUT);
+  pinMode(DBG_LED_PIN, OUTPUT);
   pinMode(MOSFET_GATE, OUTPUT);  digitalWrite(MOSFET_GATE, LOW);
   ledcAttach(BUZZER_PIN, BUZZER_FREQ, BUZZER_RESOLUTION);
   ledcWrite(BUZZER_PIN, 0);
@@ -424,9 +459,10 @@ void setup() {
 
   qEvents     = xQueueCreate(16, sizeof(EvType));
   qClaps      = xQueueCreate(8, sizeof(uint32_t));
+  qLoudness   = xQueueCreate(1, sizeof(uint8_t));
   statusMutex = xSemaphoreCreateMutex();
 
-  // one-shot inactivity timer (second esp_timer); started by noteActivity()
+  // one-shot inactivity timer; started by noteActivity()
   esp_timer_create_args_t sargs = {};
   sargs.callback = sleepCb;
   sargs.name = "sleep1shot";
@@ -435,6 +471,7 @@ void setup() {
 
   xTaskCreatePinnedToCore(clapTask,       "clap",    3072, NULL, 3, NULL,    0);
   xTaskCreatePinnedToCore(noiseTask,      "noise",   3072, NULL, 2, NULL,    0);
+  xTaskCreatePinnedToCore(ledTask,        "led",     3072, NULL, 1, &hLed,   0);
   xTaskCreatePinnedToCore(inputTask,      "input",   3072, NULL, 4, &hInput, 1);
   xTaskCreatePinnedToCore(controllerTask, "ctrl",    3072, NULL, 3, NULL,    1);
   xTaskCreatePinnedToCore(displayTask,    "display", 4096, NULL, 1, NULL,    1);
@@ -445,6 +482,7 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(PIR_PIN),  pirISR,   RISING);
 
   startTimer(tickCb,    "tick1Hz",   1000000);
+  startTimer(ledCb,     "led64Hz",   LED_PERIOD_US);       // hLed is set by now
   attachInterrupt(digitalPinToInterrupt(SOUND_PIN), soundISR,
                   SOUND_ACTIVE_LEVEL == HIGH ? RISING : FALLING);
 }
