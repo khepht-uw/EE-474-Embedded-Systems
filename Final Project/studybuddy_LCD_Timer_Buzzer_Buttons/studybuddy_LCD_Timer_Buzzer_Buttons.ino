@@ -18,10 +18,10 @@
 
 #define SDA_PIN    14
 #define SCL_PIN    13
-#define BUZZER_PIN 2
-#define ALRM_BTN   4
+#define BUZZER_PIN 42
+#define ALRM_BTN   17
 #define UP_BTN     5
-#define DOWN_BTN   6
+#define DOWN_BTN   4
 
 const uint32_t DEBOUNCE_MS      = 30;
 const uint32_t DEFAULT_SEC      = 5//25 * 60;

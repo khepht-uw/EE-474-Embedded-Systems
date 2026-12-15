@@ -17,8 +17,8 @@
 #include "esp_timer.h"
 
 #define SOUND_PIN   39
-#define LEDR_PIN    40   // flashes on every accepted clap (feedback)
-#define MOSFET_GATE 42   // lamp LEDs, toggled on a double clap
+#define LEDR_PIN    41   // flashes on every accepted clap (feedback)
+#define MOSFET_GATE 2   // lamp LEDs, toggled on a double clap
 
 // ---- TUNE THESE FROM YOUR OWN DATA ----
 const int      SOUND_ACTIVE_LEVEL = HIGH;  // flip to LOW if your module's DO is inverted

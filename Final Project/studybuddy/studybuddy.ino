@@ -1,13 +1,19 @@
 // Filename: study_buddy_part1_2.ino
-// Buttons + LCD + countdown timer + buzzer + double-clap lamp
-//
+// Author: Ephraim Tran & Benjamin Hoang
+// Date: 12/9/2026
+// Description: Buttons + LCD + countdown timer + buzzer + double-clap lamp
 // UP / DOWN : +1 / -1 minute (only when SET or PAUSED)
 // ALARM btn : SET -> start, RUNNING -> pause, PAUSED -> resume, RINGING -> stop buzzer
 // Double clap : toggle lamp LEDs (ignored while the alarm is ringing)
-//
-// WIRING ASSUMPTIONS: buttons go to GND (INPUT_PULLUP, pressed = LOW),
-// buzzer driven by LEDC tone, I2C LCD at 0x27.
 
+// Version 2.0
+// Author: Ephraim Tran & Benjamin Hoang
+// Date: 12/14/2026
+// Changes: Adjusted the wiring to match physical board, added a second sound sensor for ambient
+// noise level readings, reattatched the LEDR to that reading instead of clap, added
+// noise parameters for it.
+
+//INCLUDES
 #include <Arduino.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
@@ -17,16 +23,20 @@
 #include <freertos/semphr.h>
 #include "esp_timer.h"
 
+//DEFINES
 #define SDA_PIN     14
 #define SCL_PIN     13
-#define BUZZER_PIN  2
-#define ALRM_BTN    4
+#define BUZZER_PIN  42
+#define ALRM_BTN    17
 #define UP_BTN      5
-#define DOWN_BTN    6
-#define SOUND_PIN   39
-#define LEDR_PIN    40   // flashes on every accepted clap (feedback)
-#define MOSFET_GATE 42   // lamp LEDs
+#define DOWN_BTN    4
+#define SOUND_PIN   39    // Clap sensor
+#define NOISE_PIN   8     // Ambient noise tracker
+#define LEDR_PIN    41    // brightness follows ambient noise level (PWM)
+#define MOSFET_GATE 2     // lamp LEDs
+//Avoid pins 26-37, 19, 20, 0, 3, 45, 46, 43, 44, 48, 38
 
+//GLOBALS
 const uint32_t DEBOUNCE_MS       = 30;
 const uint32_t DEFAULT_SEC       = 5;        // testing value; use 25 * 60 for real
 const uint32_t MAX_SEC           = 99 * 60;
@@ -40,6 +50,16 @@ const uint32_t CLAP_LOCKOUT_MS    = 40;
 const uint32_t CLAP_MIN_GAP_MS    = 100;
 const uint32_t CLAP_MAX_GAP_MS    = 600;
 const uint32_t CLAP_UNMUTE_MS     = 700;     // stay deaf this long after the alarm stops
+
+// ---- ambient noise tuning ----
+// The noise sensor is binary (HIGH = louder than its pot threshold), so loudness is
+// estimated as the fraction of time the output is HIGH (duty cycle) over a short window.
+const int      NOISE_ACTIVE_LEVEL = HIGH;    // flip to LOW if your module's DO is inverted
+const uint32_t NOISE_WINDOW_MS    = 50;      // 1 sample/ms -> one duty reading every 50 ms
+const uint32_t NOISE_FULL_DUTY    = 60;      // duty % that counts as "max noise" (LED full bright)
+const uint32_t NOISE_PWM_FREQ     = 5000;
+const uint8_t  NOISE_PWM_RES      = 10;       // 0..1023
+const uint8_t  NOISE_PWM_CHANNEL  = 4;       // explicit channel so it doesn't share a LEDC timer with the buzzer
 
 enum EvType : uint8_t { EV_ALARM, EV_UP, EV_DOWN, EV_TICK, EV_DOUBLE_CLAP };
 enum TState : uint8_t { T_SET, T_RUNNING, T_PAUSED, T_RINGING };
@@ -55,6 +75,7 @@ TaskHandle_t      hInput;
 volatile uint32_t gDrops = 0;
 volatile bool     gAlarmActive = false;   // written by ControllerTask, read by soundISR
 volatile uint32_t gMuteUntil = 0;         // ms; stay deaf until this time
+volatile uint8_t  gNoise = 0;             // smoothed noise level 0..100, written by NoiseTask (for LCD etc.)
 
 // ---------------------------------------------------------------- helpers
 static void postEvent(EvType t) {
@@ -107,10 +128,6 @@ void clapTask(void *) {
   for (;;) {
     xQueueReceive(qClaps, &stamp, portMAX_DELAY);
 
-    digitalWrite(LEDR_PIN, HIGH);
-    vTaskDelay(pdMS_TO_TICKS(30));
-    digitalWrite(LEDR_PIN, LOW);
-
     uint32_t gap = stamp - prevClap;
     if (havePrev && gap >= CLAP_MIN_GAP_MS && gap <= CLAP_MAX_GAP_MS) {
       Serial.printf("[%lu ms] DOUBLE CLAP gap=%lu ms\n", (unsigned long)stamp, (unsigned long)gap);
@@ -122,6 +139,36 @@ void clapTask(void *) {
       prevClap = stamp;
       havePrev = true;
     }
+  }
+}
+
+// ---------------------------------------------------------------- NoiseTask (1 kHz sampling)
+// Samples the binary noise sensor every 1 ms. Every NOISE_WINDOW_MS the fraction of HIGH
+// samples (duty cycle) is turned into a 0..100 level: louder noise keeps the output HIGH
+// longer. The level is smoothed (fast attack, slow decay so the LED doesn't flicker), then
+// squared for a rough gamma curve so the LED looks linear to the eye, and sent to the LED PWM.
+void noiseTask(void *) {
+  TickType_t last = xTaskGetTickCount();
+  uint32_t highCount = 0, n = 0;
+  int level = 0;                                   // smoothed 0..100
+  for (;;) {
+    if (digitalRead(NOISE_PIN) == NOISE_ACTIVE_LEVEL) highCount++;
+    n++;
+    if (n >= NOISE_WINDOW_MS) {
+      int duty   = (int)((highCount * 100) / n);               // 0..100 %
+      int target = (duty * 100) / (int)NOISE_FULL_DUTY;        // rescale so NOISE_FULL_DUTY -> 100
+      if (target > 100) target = 100;
+
+      if (target > level) level += (target - level + 1) / 2;   // attack: jump up quickly
+      else                level -= (level - target + 7) / 8;   // decay: fall slowly (~0.4 s)
+
+      gNoise = (uint8_t)level;
+      uint32_t pwm = ((uint32_t)level * level * 255UL) / 10000UL;   // gamma ~2
+      ledcWrite(LEDR_PIN, pwm);
+
+      highCount = 0; n = 0;
+    }
+    vTaskDelayUntil(&last, pdMS_TO_TICKS(1));
   }
 }
 
@@ -261,10 +308,12 @@ void setup() {
   pinMode(UP_BTN, INPUT_PULLUP);
   pinMode(DOWN_BTN, INPUT_PULLUP);
   pinMode(SOUND_PIN, INPUT);
-  pinMode(LEDR_PIN, OUTPUT);     digitalWrite(LEDR_PIN, LOW);
+  pinMode(NOISE_PIN, INPUT);
   pinMode(MOSFET_GATE, OUTPUT);  digitalWrite(MOSFET_GATE, LOW);
   ledcAttach(BUZZER_PIN, BUZZER_FREQ, BUZZER_RESOLUTION);
   ledcWrite(BUZZER_PIN, 0);
+  ledcAttachChannel(LEDR_PIN, NOISE_PWM_FREQ, NOISE_PWM_RES, NOISE_PWM_CHANNEL);   // red LED PWM
+  ledcWrite(LEDR_PIN, 0);
 
   Wire.begin(SDA_PIN, SCL_PIN);
   lcd.init();
@@ -276,6 +325,7 @@ void setup() {
   statusMutex = xSemaphoreCreateMutex();
 
   xTaskCreatePinnedToCore(clapTask,       "clap",    3072, NULL, 3, NULL,    0);
+  xTaskCreatePinnedToCore(noiseTask,      "noise",   3072, NULL, 2, NULL,    0);
   xTaskCreatePinnedToCore(inputTask,      "input",   3072, NULL, 4, &hInput, 1);
   xTaskCreatePinnedToCore(controllerTask, "ctrl",    3072, NULL, 3, NULL,    1);
   xTaskCreatePinnedToCore(displayTask,    "display", 4096, NULL, 1, NULL,    1);

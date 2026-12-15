@@ -1,4 +1,4 @@
-// Filename: studybuddy.ino
+// Filename: studybuddy_sensorTest.ino
 // Author: Ephraim Tran & Benjamin Hoang
 // Date: 12/9/2026
 // Description: 
@@ -20,12 +20,12 @@
 // DEFINES
 #define SDA_PIN     14
 #define SCL_PIN     13
-#define BUZZER_PIN  2
-#define LEDR_PIN    40
-#define MOSFET_GATE 42
-#define ALRM_BTN    4
+#define BUZZER_PIN  42
+#define LEDR_PIN    41
+#define MOSFET_GATE 2
+#define ALRM_BTN    17
 #define UP_BTN      5
-#define DOWN_BTN    6
+#define DOWN_BTN    4
 #define PIR_PIN     1
 #define SOUND_PIN   39
 
