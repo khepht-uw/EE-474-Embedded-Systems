@@ -6,12 +6,14 @@
 // ALARM btn : SET -> start, RUNNING -> pause, PAUSED -> resume, RINGING -> stop buzzer
 // Double clap : toggle lamp LEDs (ignored while the alarm is ringing)
 
-// Version 2.0
+// Version 3.0
 // Author: Ephraim Tran & Benjamin Hoang
 // Date: 12/14/2026
 // Changes: Adjusted the wiring to match physical board, added a second sound sensor for ambient
 // noise level readings, reattatched the LEDR to that reading instead of clap, added
 // noise parameters for it.
+// Added motion sensing and a sleep mode, so that if theres no motion or sound at the clapping
+// threshold detected for 1min, it enters a sleep mode
 
 //INCLUDES
 #include <Arduino.h>
@@ -34,15 +36,19 @@
 #define NOISE_PIN   8     // Ambient noise tracker
 #define LEDR_PIN    41    // brightness follows ambient noise level (PWM)
 #define MOSFET_GATE 2     // lamp LEDs
+#define PIR_PIN     1     // motion sensor (HIGH = motion)
 //Avoid pins 26-37, 19, 20, 0, 3, 45, 46, 43, 44, 48, 38
 
 //GLOBALS
 const uint32_t DEBOUNCE_MS       = 30;
 const uint32_t DEFAULT_SEC       = 5;        // testing value; use 25 * 60 for real
 const uint32_t MAX_SEC           = 99 * 60;
-const uint32_t ALARM_TIMEOUT_S   = 30;
+const uint32_t ALARM_TIMEOUT_S   = 0;        // 0 = ring until the ALARM button is pressed (e.g. 30 for a timeout)
 const uint32_t BUZZER_FREQ       = 1976;
 const uint8_t  BUZZER_RESOLUTION = 8;
+
+// ---- sleep tuning ----
+const uint32_t SLEEP_AFTER_S      = 60;      // inactivity before sleeping (use ~10 for bench testing)
 
 // ---- clap tuning (from your own data) ----
 const int      SOUND_ACTIVE_LEVEL = HIGH;
@@ -58,11 +64,11 @@ const int      NOISE_ACTIVE_LEVEL = HIGH;    // flip to LOW if your module's DO 
 const uint32_t NOISE_WINDOW_MS    = 50;      // 1 sample/ms -> one duty reading every 50 ms
 const uint32_t NOISE_FULL_DUTY    = 60;      // duty % that counts as "max noise" (LED full bright)
 const uint32_t NOISE_PWM_FREQ     = 5000;
-const uint8_t  NOISE_PWM_RES      = 10;       // 0..1023
+const uint8_t  NOISE_PWM_RES      = 8;       // 0..255
 const uint8_t  NOISE_PWM_CHANNEL  = 4;       // explicit channel so it doesn't share a LEDC timer with the buzzer
 
-enum EvType : uint8_t { EV_ALARM, EV_UP, EV_DOWN, EV_TICK, EV_DOUBLE_CLAP };
-enum TState : uint8_t { T_SET, T_RUNNING, T_PAUSED, T_RINGING };
+enum EvType : uint8_t { EV_ALARM, EV_UP, EV_DOWN, EV_TICK, EV_DOUBLE_CLAP, EV_MOTION, EV_SLEEP_TIMEOUT, EV_CLAP };
+enum TState : uint8_t { T_SET, T_RUNNING, T_PAUSED, T_RINGING, T_SLEEP };
 
 struct Status { TState state; uint32_t remainingS; };
 
@@ -72,10 +78,12 @@ QueueHandle_t     qClaps;         // uint32_t timestamps (ms), length 8, drop ne
 SemaphoreHandle_t statusMutex;
 Status            gStatus = { T_SET, DEFAULT_SEC };
 TaskHandle_t      hInput;
+esp_timer_handle_t hSleepTimer;           // one-shot inactivity timer, restarted on every activity
 volatile uint32_t gDrops = 0;
 volatile bool     gAlarmActive = false;   // written by ControllerTask, read by soundISR
 volatile uint32_t gMuteUntil = 0;         // ms; stay deaf until this time
 volatile uint8_t  gNoise = 0;             // smoothed noise level 0..100, written by NoiseTask (for LCD etc.)
+volatile bool     gAsleep = false;        // written by ControllerTask, read by NoiseTask
 
 // ---------------------------------------------------------------- helpers
 static void postEvent(EvType t) {
@@ -84,11 +92,22 @@ static void postEvent(EvType t) {
 
 // ---------------------------------------------------------------- timers
 void tickCb(void *) { postEvent(EV_TICK); }
+void sleepCb(void *) { postEvent(EV_SLEEP_TIMEOUT); }   // inactivity period elapsed
 
 // ---------------------------------------------------------------- button ISRs
 void IRAM_ATTR alarmISR() { BaseType_t w = pdFALSE; xTaskNotifyFromISR(hInput, 1, eSetBits, &w); portYIELD_FROM_ISR(w); }
 void IRAM_ATTR upISR()    { BaseType_t w = pdFALSE; xTaskNotifyFromISR(hInput, 2, eSetBits, &w); portYIELD_FROM_ISR(w); }
 void IRAM_ATTR downISR()  { BaseType_t w = pdFALSE; xTaskNotifyFromISR(hInput, 4, eSetBits, &w); portYIELD_FROM_ISR(w); }
+
+// ---------------------------------------------------------------- PIR ISR
+// Rising edge = motion started. (In retrigger mode the pin stays HIGH during continuous motion,
+// so the controller also checks the pin level when the sleep timer expires.)
+void IRAM_ATTR pirISR() {
+  EvType t = EV_MOTION;
+  BaseType_t w = pdFALSE;
+  if (xQueueSendFromISR(qEvents, &t, &w) != pdTRUE) gDrops++;
+  portYIELD_FROM_ISR(w);
+}
 
 // ---------------------------------------------------------------- sound ISR
 // Hardware catches short comparator pulses that 1 ms polling could miss.
@@ -127,7 +146,7 @@ void clapTask(void *) {
   bool havePrev = false;
   for (;;) {
     xQueueReceive(qClaps, &stamp, portMAX_DELAY);
-
+    postEvent(EV_CLAP);
     uint32_t gap = stamp - prevClap;
     if (havePrev && gap >= CLAP_MIN_GAP_MS && gap <= CLAP_MAX_GAP_MS) {
       Serial.printf("[%lu ms] DOUBLE CLAP gap=%lu ms\n", (unsigned long)stamp, (unsigned long)gap);
@@ -147,11 +166,19 @@ void clapTask(void *) {
 // samples (duty cycle) is turned into a 0..100 level: louder noise keeps the output HIGH
 // longer. The level is smoothed (fast attack, slow decay so the LED doesn't flicker), then
 // squared for a rough gamma curve so the LED looks linear to the eye, and sent to the LED PWM.
+// While the device is asleep the LED is forced off and sampling slows to a crawl.
 void noiseTask(void *) {
   TickType_t last = xTaskGetTickCount();
   uint32_t highCount = 0, n = 0;
   int level = 0;                                   // smoothed 0..100
   for (;;) {
+    if (gAsleep) {
+      ledcWrite(LEDR_PIN, 0);
+      gNoise = 0; level = 0; highCount = 0; n = 0;
+      vTaskDelay(pdMS_TO_TICKS(100));
+      last = xTaskGetTickCount();                  // restart the 1 kHz schedule cleanly on wake
+      continue;
+    }
     if (digitalRead(NOISE_PIN) == NOISE_ACTIVE_LEVEL) highCount++;
     n++;
     if (n >= NOISE_WINDOW_MS) {
@@ -174,9 +201,12 @@ void noiseTask(void *) {
 
 // ---------------------------------------------------------------- ControllerTask
 static TState cState = T_SET;
+static TState cPrevState = T_SET;     // state to return to after waking (RUNNING comes back as PAUSED)
 static uint32_t cRemaining = DEFAULT_SEC, cBase = DEFAULT_SEC, cRingS = 0;
+static uint32_t cLastActivityMs = 0;
 static bool cBuzz = false;
 static bool cLampOn = false;
+static bool cNoMotionPrinted = false;   // "NO MOTION" is printed once per quiet period
 
 static void setBuzzer(bool on) {
   cBuzz = on;
@@ -203,6 +233,30 @@ static void stopAlarm() {
   cState = T_SET;
 }
 
+// Restart the inactivity countdown (one-shot esp_timer). Only the controller calls this
+// (and setup, before the tasks run), so stop+start can't race with itself.
+static void noteActivity() {
+  cLastActivityMs = (uint32_t)(esp_timer_get_time() / 1000);
+  cNoMotionPrinted = false;                          // new quiet period starts after this
+  esp_timer_stop(hSleepTimer);                       // error if not running: fine
+  esp_timer_start_once(hSleepTimer, (uint64_t)SLEEP_AFTER_S * 1000000ULL);
+}
+
+static void enterSleep() {
+  cPrevState = cState;
+  cState = T_SLEEP;
+  gAsleep = true;                                    // NoiseTask turns the red LED off
+  cLampOn = false;
+  digitalWrite(MOSFET_GATE, LOW);                    // lamp off (stays off after waking)
+  Serial.printf("[%lu ms] SLEEP - no activity for %lu s\n", (unsigned long)millis(), (unsigned long)SLEEP_AFTER_S);
+}
+
+static void wakeUp() {
+  cState = cPrevState;
+  gAsleep = false;
+  Serial.println("WAKE");
+}
+
 static void publish() {
   if (xSemaphoreTake(statusMutex, pdMS_TO_TICKS(10)) == pdTRUE) {
     gStatus.state = cState;
@@ -216,6 +270,15 @@ void controllerTask(void *) {
   publish();
   for (;;) {
     xQueueReceive(qEvents, &e, portMAX_DELAY);
+
+    // Any real activity restarts the inactivity timer and wakes the device.
+    // The waking input only wakes; it is not also executed as a command.
+    if (e == EV_ALARM || e == EV_UP || e == EV_DOWN || e == EV_DOUBLE_CLAP || e == EV_MOTION || e == EV_CLAP) {
+      if (e == EV_MOTION) Serial.printf("[%lu ms] MOTION detected\n", (unsigned long)millis());
+      noteActivity();
+      if (cState == T_SLEEP) { wakeUp(); publish(); continue; }
+    }
+
     switch (e) {
       case EV_ALARM:
         if (cState == T_SET) {
@@ -249,7 +312,21 @@ void controllerTask(void *) {
           if (cRemaining == 0) startAlarm();
         } else if (cState == T_RINGING) {
           setBuzzer(!cBuzz);                  // beep on/off each second
-          if (++cRingS >= ALARM_TIMEOUT_S) stopAlarm();
+          if (ALARM_TIMEOUT_S > 0 && ++cRingS >= ALARM_TIMEOUT_S) stopAlarm();
+        }
+        // PIR watch (1 Hz): while the pin is HIGH (continuous motion) the sleep countdown keeps
+        // restarting; once it is LOW, report NO MOTION a single time until something happens again.
+        if (cState != T_RINGING && cState != T_SLEEP) {
+          if (digitalRead(PIR_PIN) == HIGH) {
+            noteActivity();
+          } else if (!cNoMotionPrinted) {
+            uint32_t nowMs  = (uint32_t)(esp_timer_get_time() / 1000);
+            uint32_t idleS  = (nowMs - cLastActivityMs) / 1000;
+            uint32_t leftS  = (idleS < SLEEP_AFTER_S) ? (SLEEP_AFTER_S - idleS) : 0;
+            Serial.printf("[%lu ms] NO MOTION - sleeping in ~%lu s unless there is activity\n",
+                          (unsigned long)nowMs, (unsigned long)leftS);
+            cNoMotionPrinted = true;
+          }
         }
         break;
 
@@ -260,6 +337,19 @@ void controllerTask(void *) {
           Serial.printf("lamp %s\n", cLampOn ? "ON" : "OFF");
         }
         break;
+
+      case EV_MOTION:
+      case EV_CLAP:
+        break;                                // activity already handled above
+
+      case EV_SLEEP_TIMEOUT: {
+        uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
+        if (cState == T_RINGING || cState == T_SLEEP) break;               // the alarm never sleeps
+        if (now - cLastActivityMs < SLEEP_AFTER_S * 1000UL) break;         // stale: activity happened since
+        if (digitalRead(PIR_PIN) == HIGH) { noteActivity(); break; }       // still moving: stay awake
+        enterSleep();
+        break;
+      }
     }
     publish();
   }
@@ -270,22 +360,33 @@ void displayTask(void *) {
   TickType_t last = xTaskGetTickCount();
   Status s = { T_SET, DEFAULT_SEC };   // keeps the last good copy
   char l0[20], l1[20];
+  bool lightOn = true;                 // backlight state we last set
+  bool sleepDrawn = false;             // "Resting" already on screen, nothing more to draw
   for (;;) {
     vTaskDelayUntil(&last, pdMS_TO_TICKS(250));
     if (xSemaphoreTake(statusMutex, pdMS_TO_TICKS(10)) == pdTRUE) {
       s = gStatus;
       xSemaphoreGive(statusMutex);
     }
+    if (s.state == T_SLEEP && sleepDrawn) continue;      // nothing changes while asleep
     snprintf(l0, sizeof(l0), "Timer   %02lu:%02lu   ",
              (unsigned long)(s.remainingS / 60), (unsigned long)(s.remainingS % 60));
     switch (s.state) {
       case T_SET:     snprintf(l1, sizeof(l1), "SET  Up/Dn,Start"); break;
       case T_RUNNING: snprintf(l1, sizeof(l1), "RUNNING         "); break;
       case T_PAUSED:  snprintf(l1, sizeof(l1), "PAUSED          "); break;
+      case T_SLEEP:   snprintf(l1, sizeof(l1), "Resting... zZ   "); break;
       default:        snprintf(l1, sizeof(l1), "TIME'S UP! Press"); break;
     }
     lcd.setCursor(0, 0); lcd.print(l0);
     lcd.setCursor(0, 1); lcd.print(l1);
+
+    bool wantLight = (s.state != T_SLEEP);               // backlight off while resting
+    if (wantLight != lightOn) {
+      if (wantLight) lcd.backlight(); else lcd.noBacklight();
+      lightOn = wantLight;
+    }
+    sleepDrawn = (s.state == T_SLEEP);
   }
 }
 
@@ -309,6 +410,7 @@ void setup() {
   pinMode(DOWN_BTN, INPUT_PULLUP);
   pinMode(SOUND_PIN, INPUT);
   pinMode(NOISE_PIN, INPUT);
+  pinMode(PIR_PIN, INPUT);
   pinMode(MOSFET_GATE, OUTPUT);  digitalWrite(MOSFET_GATE, LOW);
   ledcAttach(BUZZER_PIN, BUZZER_FREQ, BUZZER_RESOLUTION);
   ledcWrite(BUZZER_PIN, 0);
@@ -324,6 +426,13 @@ void setup() {
   qClaps      = xQueueCreate(8, sizeof(uint32_t));
   statusMutex = xSemaphoreCreateMutex();
 
+  // one-shot inactivity timer (second esp_timer); started by noteActivity()
+  esp_timer_create_args_t sargs = {};
+  sargs.callback = sleepCb;
+  sargs.name = "sleep1shot";
+  esp_timer_create(&sargs, &hSleepTimer);
+  noteActivity();                 // boot counts as activity: first sleep is SLEEP_AFTER_S from now
+
   xTaskCreatePinnedToCore(clapTask,       "clap",    3072, NULL, 3, NULL,    0);
   xTaskCreatePinnedToCore(noiseTask,      "noise",   3072, NULL, 2, NULL,    0);
   xTaskCreatePinnedToCore(inputTask,      "input",   3072, NULL, 4, &hInput, 1);
@@ -333,6 +442,7 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(ALRM_BTN), alarmISR, FALLING);
   attachInterrupt(digitalPinToInterrupt(UP_BTN),   upISR,    FALLING);
   attachInterrupt(digitalPinToInterrupt(DOWN_BTN), downISR,  FALLING);
+  attachInterrupt(digitalPinToInterrupt(PIR_PIN),  pirISR,   RISING);
 
   startTimer(tickCb,    "tick1Hz",   1000000);
   attachInterrupt(digitalPinToInterrupt(SOUND_PIN), soundISR,

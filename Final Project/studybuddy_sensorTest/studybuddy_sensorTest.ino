@@ -14,22 +14,23 @@
 #include <LiquidCrystal_I2C.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <freertos/queue.h>
 #include <freertos/semphr.h>
 #include "esp_timer.h"
 
-// DEFINES
+//DEFINES
 #define SDA_PIN     14
 #define SCL_PIN     13
 #define BUZZER_PIN  42
-#define LEDR_PIN    41
-#define MOSFET_GATE 2
 #define ALRM_BTN    17
 #define UP_BTN      5
 #define DOWN_BTN    4
-#define PIR_PIN     1
-#define SOUND_PIN   39
-
+#define SOUND_PIN   39    // Clap sensor
+#define NOISE_PIN   8     // Ambient noise tracker
+#define LEDR_PIN    41    // brightness follows ambient noise level (PWM)
+#define MOSFET_GATE 2     // lamp LEDs
 #define DEBUG_SOUND 0   // 1 = print sound sensor output, 0 = PIR only
+#define PIR_PIN     1
 //Avoid pins 26-37, 19, 20, 0, 3, 45, 46, 43, 44, 48, 38
 
 
@@ -37,6 +38,7 @@
 
 
 //GLOBALS
+
 const uint8_t LCD_ADDR = 0x27; // I2C address of the LCD
 const uint8_t LCD_COLS = 16;
 const uint8_t LCD_ROWS = 2;
@@ -108,6 +110,15 @@ void dutyTask(void *arg) {
   }
 }
 
+// Prints the raw PIR level once per second: separates "pin stuck" from "ISR not firing"
+void pirPollTask(void *arg) {
+  TickType_t last = xTaskGetTickCount();
+  for (;;) {
+    Serial.printf("[%lu ms] PIR raw=%d\n", millis(), digitalRead(PIR_PIN));
+    vTaskDelayUntil(&last, pdMS_TO_TICKS(1000));
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   delay(1000);
@@ -119,12 +130,14 @@ void setup() {
 
   qEvents = xQueueCreate(32, sizeof(PinEvent));
   attachInterrupt(digitalPinToInterrupt(PIR_PIN), pirISR, CHANGE);
+  
 
 #if DEBUG_SOUND
   attachInterrupt(digitalPinToInterrupt(SOUND_PIN), soundISR, CHANGE);
   xTaskCreatePinnedToCore(dutyTask, "duty", 3072, NULL, 2, NULL, 0);
 #endif
   xTaskCreatePinnedToCore(eventTask, "events", 4096, NULL, 3, NULL, 1);
+  xTaskCreatePinnedToCore(pirPollTask, "pirpoll", 3072, NULL, 1, NULL, 0);
 }
 
 void loop() {
