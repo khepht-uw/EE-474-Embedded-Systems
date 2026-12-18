@@ -1,9 +1,11 @@
-// Filename: study_buddy_v4.ino
+// Filename: studybuddy.ino
 // Author: Ephraim Tran & Benjamin Hoang
 // Date: 12/9/2026
-// Description: Buttons + LCD + countdown timer + buzzer + double-clap lamp
+// Description: A tabletop study aid based on the pomodero study technique. Includes:
+// Buttons + LCD + countdown timer + buzzer + double-clap lamp, motion sensor
 // UP / DOWN : +1 / -1 minute (only when SET or PAUSED)
 // ALARM btn : SET -> start, RUNNING -> pause, PAUSED -> resume, RINGING -> stop buzzer
+// Motion Sensor: Tracks any movement to see if the user is still nearby. If not, enter sleep mode
 // Double clap : toggle lamp LEDs (ignored while the alarm is ringing)
 
 // Version 3.0
@@ -14,7 +16,6 @@
 // noise parameters for it.
 // Added motion sensing and a sleep mode, so that if theres no motion or sound at the clapping
 // threshold detected for 1min, it enters a sleep mode
-
 // Version 4.0
 // Date: 12/14/2026
 // Changes: loudness is now computed at 50 Hz (20 ms window) and sent through qLoudness to a new
@@ -49,7 +50,7 @@
 
 //GLOBALS
 const uint32_t DEBOUNCE_MS       = 30;
-const uint32_t DEFAULT_SEC       = 5;        // testing value; use 25 * 60 for real
+const uint32_t DEFAULT_SEC       = 25 * 60;        // testing value; use 25 * 60 for real, Pomodero study method
 const uint32_t MAX_SEC           = 99 * 60;
 const uint32_t ALARM_TIMEOUT_S   = 0;        // 0 = ring until the ALARM button is pressed (e.g. 30 for a timeout)
 const uint32_t BUZZER_FREQ       = 1976;
@@ -68,7 +69,7 @@ const uint32_t CLAP_UNMUTE_MS     = 700;     // stay deaf this long after the al
 // ---- ambient noise tuning ----
 // The noise sensor is binary (HIGH = louder than its pot threshold), so loudness is
 // estimated as the fraction of time the output is HIGH (duty cycle) over a short window.
-const int      NOISE_ACTIVE_LEVEL = HIGH;    // flip to LOW if your module's DO is inverted
+const int      NOISE_ACTIVE_LEVEL = HIGH;
 const uint32_t NOISE_WINDOW_MS    = 20;      // 1 sample/ms -> one duty reading every 20 ms (50 Hz)
 const uint32_t NOISE_FULL_DUTY    = 60;      // duty % that counts as "max noise" (LED full bright)
 const uint32_t NOISE_PWM_FREQ     = 5000;
